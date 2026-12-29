@@ -1,0 +1,42 @@
+name: mca-resolve-test
+on:
+  push:
+    paths:
+      - '.github/workflows/test2.yml'
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3]
+    steps:
+      - name: Probe via resolved IP
+        env:
+          SHARD: ${{ matrix.shard }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          URL='https://dmfw.mca.gov.cn/9095/stname/detailsPub?id=395357d4b91bd79ccc6b5a08a3d310d8&year=0'
+          IP1=150.139.247.209
+          IP2=150.139.247.222
+          for ip in $IP1 $IP2 $IP1; do
+            code=$(curl -s -o /tmp/out_$ip.txt -w '%{http_code}' --max-time 15 --resolve dmfw.mca.gov.cn:443:$ip "$URL" -H 'User-Agent: Mozilla/5.0' -H 'Referer: https://dmfw.mca.gov.cn/' || true)
+            echo "$ip $code $(head -c 40 /tmp/out_$ip.txt)"
+            echo "$ip $code" >> /tmp/res.txt
+          done
+          sleep 2
+          code=$(curl -s -o /tmp/out4.txt -w '%{http_code}' --max-time 15 --resolve dmfw.mca.gov.cn:443:$IP1 "$URL" -H 'User-Agent: Mozilla/5.0' || true)
+          echo "after2s $code" >> /tmp/res.txt
+          python3 - <<'PY'
+          import os,json,base64,urllib.request
+          shard=os.environ['SHARD']
+          out=open('/tmp/res.txt').read()
+          data=json.dumps({'shard':shard,'out':out}).encode()
+          payload=json.dumps({'message':'resolve probe '+shard,'content':base64.b64encode(data).decode(),'branch':'main'}).encode()
+          url='https://api.github.com/repos/Anti-Pretender/mca-etymology-work/contents/test/r_'+shard+'.json'
+          req=urllib.request.Request(url,data=payload,method='PUT',headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','Content-Type':'application/json'})
+          print(urllib.request.urlopen(req,timeout=20).status)
+          PY
