@@ -1,0 +1,30 @@
+{
+ "shard": 1,
+ "ip": "20.84.150.216",
+ "res": [
+  {
+   "i": 0,
+   "status": 0,
+   "t": 10.01,
+   "err": "<urlopen error [Errno -3] Temporary failure in name resolution>"
+  },
+  {
+   "i": 1,
+   "status": 0,
+   "t": 20.12,
+   "err": "<urlopen error [Errno -3] Temporary failure in name resolution>"
+  },
+  {
+   "i": 2,
+   "status": 0,
+   "t": 30.24,
+   "err": "<urlopen error [Errno -3] Temporary failure in name resolution>"
+  },
+  {
+   "i": 3,
+   "status": 0,
+   "t": 40.34,
+   "err": "<urlopen error [Errno -3] Temporary failure in name resolution>"
+  }
+ ]
+}
