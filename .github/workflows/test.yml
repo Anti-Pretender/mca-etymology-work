@@ -1,0 +1,51 @@
+name: mca-rate-test
+on:
+  push:
+    paths-ignore:
+      - 'test/**'
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5]
+    steps:
+      - name: Probe MCA API
+        env:
+          SHARD: ${{ matrix.shard }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os, json, time, base64, urllib.request, urllib.parse
+          shard=int(os.environ['SHARD'])
+          H={'User-Agent':'Mozilla/5.0','Referer':'https://dmfw.mca.gov.cn/'}
+          ids=['395357d4b91bd79ccc6b5a08a3d310d8','2524c0a7843aecdeab5f51972e0e2def','b3f9d49c3544477c79fc473bd1bc223e','d31297b04515df9e0864bb73854cf184']
+          res=[]
+          try:
+              ip=urllib.request.urlopen('https://api.ipify.org',timeout=10).read().decode()
+          except Exception as e: ip='err:'+str(e)
+          t0=time.time()
+          for i,id in enumerate(ids):
+              u='https://dmfw.mca.gov.cn/9095/stname/detailsPub?id='+id+'&year=0'
+              try:
+                  req=urllib.request.Request(u,headers=H)
+                  r=urllib.request.urlopen(req,timeout=20)
+                  body=r.read().decode('utf-8','ignore')
+                  res.append({'i':i,'status':r.status,'t':round(time.time()-t0,2),'head':body[:50]})
+              except Exception as e:
+                  res.append({'i':i,'status':getattr(e,'code',0),'t':round(time.time()-t0,2),'err':str(e)[:80]})
+              time.sleep(0.1)
+          out={'shard':shard,'ip':ip,'res':res}
+          data=json.dumps(out,ensure_ascii=False,indent=1).encode()
+          payload=json.dumps({'message':'probe '+str(shard),'content':base64.b64encode(data).decode(),'branch':'main'}).encode()
+          url='https://api.github.com/repos/Anti-Pretender/mca-etymology-work/contents/test/shard_'+str(shard)+'.json'
+          req=urllib.request.Request(url,data=payload,method='PUT',headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','Content-Type':'application/json'})
+          try:
+              r=urllib.request.urlopen(req,timeout=20); print(r.status)
+          except Exception as e:
+              print('upload err',e, getattr(e,'read',lambda:b'')()[:200])
+          print(json.dumps(out,ensure_ascii=False))
+          PY
